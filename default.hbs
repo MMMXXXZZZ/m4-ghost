@@ -44,6 +44,30 @@
     <script>if(sessionStorage.getItem('m4_vis'))document.documentElement.classList.add('m4-skip');</script>
     <style>.m4-skip #m4-loader{display:none!important}</style>
 
+    {{!-- ═══════════════════════════════════════════════════════════════
+         GREETER GATE — decides before first paint whether the app drawer
+         (partials/greeter.hbs) covers the home page. Only on a clean "/":
+         tracking params are fine, anything else (login tokens, Portal
+         hashes) is not. Stays away for 1h after the reader goes through.
+    ═══════════════════════════════════════════════════════════════ --}}
+    {{#is "home"}}
+    <script>
+    (function () {
+        try {
+            if (location.pathname !== '/' || location.hash) return;
+            var clean = true;
+            new URLSearchParams(location.search).forEach(function (v, k) {
+                if (!/^(utm_.*|mtm_.*|fbclid|gclid|msclkid|mc_cid|mc_eid|igshid|ref)$/i.test(k)) clean = false;
+            });
+            if (!clean) return;
+            var age = Date.now() - Number(localStorage.getItem('m4_greeter') || 0);
+            if (age >= 0 && age < 60 * 60 * 1000) return;
+            document.documentElement.classList.add('m4-greet');
+        } catch (e) {}
+    }());
+    </script>
+    {{/is}}
+
 
     {{!-- ═══════════════════════════════════════════════════════════════
          FADE-IN — masks FOUT (flash of fallback font before Space
@@ -137,6 +161,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/@fanyangmeng/ghost-meilisearch-search-ui@1.2.4/dist/search.min.js"></script>
 </head>
 <body class="{{{block "M4_class_body"}}}">
+    {{#is "home"}}{{> "greeter"}}{{/is}}
 
     <div class="site-wrapper flex flex-col justify-start min-h-screen">
         {{!-- Header --}}

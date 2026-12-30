@@ -1,0 +1,108 @@
+{{!--
+    GREETER — app drawer shown over the home page on a clean "/".
+
+    Rendered hidden on every home page and revealed only when the gate in
+    default.hbs <head> puts `m4-greet` on <html>. The page is edge-cached for
+    everyone, so whether to greet can only be decided in the browser.
+
+    Must stay OUTSIDE .site-wrapper: its children are animated with
+    transforms, which would capture this element's position:fixed.
+
+    The script is inline, not in main.js, so the links work while the rest
+    of the page is still loading.
+--}}
+<div class="greeter" id="greeter" role="dialog" aria-modal="true" aria-label="Apps de M4">
+    <div class="greeter-inner">
+        {{!-- index.hbs mounts the Twitch player here while the greeter is open --}}
+        <div class="greeter-stream" id="greeter-stream"></div>
+
+        <nav class="greeter-apps" aria-label="Apps">
+            <a class="greeter-app" href="/fotos/">
+                <span class="greeter-icon">
+                    <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+                        <path fill="#151515" d="M34 14h32l8 14h14a10 10 0 0 1 10 10v40a10 10 0 0 1-10 10H12A10 10 0 0 1 2 78V38a10 10 0 0 1 10-10h14z"/>
+                        <circle cx="50" cy="56" r="21" fill="none" stroke="#fff" stroke-width="4"/>
+                        <circle cx="50" cy="56" r="11" fill="#fff"/>
+                        <circle cx="85" cy="40" r="3" fill="#fff"/>
+                    </svg>
+                </span>
+                <span class="greeter-text">
+                    <span class="greeter-name">Fotos</span>
+                    <span class="greeter-desc">Fotografías de M4</span>
+                </span>
+            </a>
+            <a class="greeter-app" href="https://hasanabi.m44.cl/?mtm_campaign=m44greeter">
+                <span class="greeter-icon"><img src="{{asset "images/greeter/hpmt.png"}}" alt="" width="322" height="400"></span>
+                <span class="greeter-text">
+                    <span class="greeter-name">HPMT</span>
+                    <span class="greeter-desc">Archivo de la campaña mediática contra un gamer</span>
+                </span>
+            </a>
+        </nav>
+
+        <p class="greeter-visit">O <a href="/" id="greeter-visit">visitar m44.cl</a></p>
+    </div>
+</div>
+<script>
+(function () {
+    var root = document.documentElement;
+    var el = document.getElementById('greeter');
+    if (!root.classList.contains('m4-greet')) return;
+
+    var closing = false;
+
+    // The page behind is inert only while the greeter covers it. It has not
+    // been parsed yet at this point, hence the DOMContentLoaded pass.
+    function setBehind(inert) {
+        Array.prototype.forEach.call(document.querySelectorAll('.site-wrapper, .mobile-menu-wrapper'), function (n) { n.inert = inert; });
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        if (!closing) setBehind(true);
+    });
+
+    function stamp() {
+        try { localStorage.setItem('m4_greeter', String(Date.now())); } catch (e) {}
+    }
+
+    function close() {
+        if (closing) return;
+        closing = true;
+        stamp();
+        el.inert = true;
+        setBehind(false);
+
+        var timer;
+        function finish() {
+            clearTimeout(timer);
+            el.removeEventListener('transitionend', onEnd);
+            document.removeEventListener('keydown', onKey);
+            root.classList.remove('m4-greet');
+            el.remove();
+            // index.hbs listens for this to move the Twitch player home.
+            document.dispatchEvent(new Event('m4:greeter-closed'));
+        }
+        function onEnd(e) {
+            if (e.target === el && e.propertyName === 'transform') finish();
+        }
+        el.addEventListener('transitionend', onEnd);
+        // transitionend never fires when interrupted or with reduced motion.
+        timer = setTimeout(finish, 850 + 150);
+        el.classList.add('is-leaving');
+    }
+
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', onKey);
+
+    el.addEventListener('click', function (e) {
+        var a = e.target.closest('a');
+        if (!a) return;
+        // Stamped for the apps too, so coming back lands on the home page.
+        stamp();
+        if (a.id !== 'greeter-visit') return;
+        // Let ctrl/cmd/shift/middle click open a tab as usual.
+        if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        close();
+    });
+}());
+</script>

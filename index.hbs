@@ -12,15 +12,24 @@ const WS_URL = 'wss://' + location.host + '/ws/twitch';
 
 function showStream() {
   if (twitchIframe) return;
-  const container = document.getElementById('twitch-container');
+  // While the greeter (partials/greeter.hbs) is open the player lives in it.
+  const greeterSlot = document.documentElement.classList.contains('m4-greet') && document.getElementById('greeter-stream');
+  const container = greeterSlot || document.getElementById('twitch-container');
   if (!container) { console.warn('#twitch-container not found'); return; }
   const hostname = window.location.hostname;
   twitchIframe = document.createElement('iframe');
-  twitchIframe.src = `https://player.twitch.tv/?channel=${TWITCH_CHANNEL}&parent=${hostname}&autoplay=true&muted=false`;
+  twitchIframe.src = `https://player.twitch.tv/?channel=${TWITCH_CHANNEL}&parent=${hostname}&autoplay=true&muted=${!!greeterSlot}`;
   twitchIframe.allowFullscreen = true;
-  Object.assign(twitchIframe.style, {width:'100%',maxWidth:'1280px',height:'710px',border:'0',borderRadius:'12px'});
+  if (greeterSlot) document.getElementById('greeter').classList.add('has-stream');
+  else Object.assign(twitchIframe.style, {width:'100%',maxWidth:'1280px',height:'710px',border:'0',borderRadius:'12px'});
   container.appendChild(twitchIframe);
 }
+
+// Greeter closed: bring the player back to its usual spot on the home page.
+document.addEventListener('m4:greeter-closed', function () {
+  twitchIframe = null;
+  if (isStreamLive) showStream();
+});
 
 function parseTs(s) {
   if (!s) return null;
